@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Network Fault Report</title>
+  <style>
+    body { font-family: Arial, sans-serif; text-align: center; padding: 20px; }
+    textarea { width: 90%; max-width: 400px; }
+    button { padding: 10px 20px; font-size: 16px; margin-top: 10px; border-radius: 8px; border: none; background: #4285f4; color: white; }
+    #status { margin-top: 20px; font-size: 16px; }
+  </style>
+</head>
+<body>
+  <h2>Network Fault Report</h2>
+  <textarea id="desc" placeholder="Enter fault description" rows="4"></textarea><br><br>
+  <input type="file" id="photo" accept="image/*" capture="environment"><br><br>
+  <button onclick="submitReport()">Submit</button>
+  <p id="status"></p>
+
+  <script>
+    async function submitReport() {
+      const status = document.getElementById("status");
+      status.innerText = "Fetching GPS location...";
+
+      if (!navigator.geolocation) {
+        status.innerText = "GPS not supported on this device.";
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(async function(pos) {
+        const lat = pos.coords.latitude;
+        const lng = pos.coords.longitude;
+        status.innerText = "Uploading data...";
+
+        const fileInput = document.getElementById("photo");
+        let photoData = null;
+        if (fileInput.files.length > 0) {
+          const reader = new FileReader();
+          reader.onload = async function(e) {
+            photoData = e.target.result;
+            await sendToSheet(lat, lng, photoData);
+          }
+          reader.readAsDataURL(fileInput.files[0]);
+        } else {
+          await sendToSheet(lat, lng, null);
+        }
+
+      }, function(err) {
+        status.innerText = "Error getting GPS: " + err.message;
+      });
+    }
+
+    async function sendToSheet(lat, lng, photo) {
+      const url = "https://script.google.com/macros/s/AKfycbwDIAi_BPAa-fn3-C2GNKF1MgTyeuB8iWY9OiVDBa_6khAkQa9lCPtbNC-9udQ4k-hJeA/exec"; // Replace with your Apps Script Web App URL
+      const desc = document.getElementById("desc").value;
+
+      const payload = { description: desc, latitude: lat, longitude: lng, photo: photo };
+      try {
+        await fetch(url, {
+          method: "POST",
+          body: JSON.stringify(payload)
+        });
+        document.getElementById("status").innerText = "Report submitted successfully!";
+      } catch(e) {
+        document.getElementById("status").innerText = "Error submitting report: " + e.message;
+      }
+    }
+  </script>
+</body>
+</html>
